@@ -1,4 +1,1 @@
-# 部署期 LLM 隧道 URL（外部访客浏览器要连到你的 Open WebUI 用）。
-# 由 cloudflared quick tunnel 生成，每次重启会变。
-# 本地开发忽略此文件（用 .env.local 的 http://localhost:3000）。
-https://kuby-llm-demo.trycloudflare.com
+https://pairs-previews-looked-jet.trycloudflare.com
