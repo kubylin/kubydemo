@@ -30,29 +30,19 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Read LLM tunnel URL
-        # .llm-tunnel 由本地 cloudflared 生成并 commit；CI 读它注入构建。
-        run: |
-          URL=$(head -n1 .llm-tunnel 2>/dev/null | tr -d '[:space:]')
-          if [ -n "$URL" ]; then
-            echo "VITE_AI_TUNNEL=$URL" >> "$GITHUB_ENV"
-            echo "Using LLM tunnel: $URL"
-          else
-            echo "No tunnel URL; falling back to localhost (demo only reachable on your machine)."
-            echo "VITE_AI_TUNNEL=http://localhost:3000" >> "$GITHUB_ENV"
-          fi
-
       - name: Build (GitHub Pages base)
         # 站点在 /kubydemo/ 根，资源用相对路径 ./ 最稳（不依赖 base 配置）
-        # VITE_AI_BASE_URL 用公网隧道，外部访客浏览器才能连到你的 LLM。
+        # 默认用免 key 的 pollinations 公共 LLM（OpenAI 相容、CORS 开放），
+        # 外网访客即可用，不需暴露任何本机 LLM。要用自己的 Open WebUI，
+        # 在下方改 VITE_AI_BASE_URL 即可（切勿把 sk- 等机密写进本仓库）。
         run: npm run build -- --base=./
         env:
           VITE_BASE: ./
           VITE_SUPABASE_URL: https://vcbfldfuftjrkkldjkdd.supabase.co
           VITE_SUPABASE_ANON_KEY: sb_publishable_y-XHtS3GTT2eDcknxklnEA_5RlQvATV
-          VITE_AI_BASE_URL: ${{ env.VITE_AI_TUNNEL }}
-          VITE_AI_API_KEY: __REDACTED_SECRET__
-          VITE_AI_MODEL: qwen2.5-coder:7b
+          VITE_AI_BASE_URL: https://text.pollinations.ai
+          VITE_AI_API_KEY: ''
+          VITE_AI_MODEL: openai
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

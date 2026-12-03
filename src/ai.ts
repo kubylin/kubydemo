@@ -18,11 +18,26 @@ export interface AiConfig {
 const LS_KEY = 'kuby_ai_config'
 
 function envConfig(): AiConfig {
+  // 預設用免 key、免地區、CORS 開放的 pollinations（OpenAI 相容），讓部署版外網可直接用、
+  // 不需暴露任何本機 LLM。本地若想用自己的 Open WebUI，在 .env.local 覆寫 VITE_AI_* 即可。
   return {
-    baseUrl: (import.meta.env.VITE_AI_BASE_URL as string) || 'http://localhost:3000',
+    baseUrl: (import.meta.env.VITE_AI_BASE_URL as string) || 'https://text.pollinations.ai',
     apiKey: (import.meta.env.VITE_AI_API_KEY as string) || '',
-    model: (import.meta.env.VITE_AI_MODEL as string) || 'qwen2.5-coder:7b',
+    model: (import.meta.env.VITE_AI_MODEL as string) || 'openai',
   }
+}
+
+// 免 key 的公開端點（pollinations）：不需 apiKey 也可用。
+function isKeyless(c: AiConfig): boolean {
+  return /pollinations\.ai/i.test(c.baseUrl)
+}
+
+// 端點路徑：Open WebUI 用 /api/v1/chat/completions；pollinations 用 /openai/chat/completions。
+function completionsPath(c: AiConfig): string {
+  return isKeyless(c) ? '/openai/chat/completions' : '/api/v1/chat/completions'
+}
+function modelsPath(c: AiConfig): string {
+  return isKeyless(c) ? '/models' : '/api/v1/models'
 }
 
 export function loadAiConfig(): AiConfig {
@@ -41,17 +56,23 @@ export function saveAiConfig(c: Partial<AiConfig>) {
   return next
 }
 
-// 是否「有設定且可能可用」。key 空 → 只能回退到範本。
+// 是否「有設定且可能可用」。免 key 端點（pollinations）只需 baseUrl；其他端點需要 key。
 export function aiIsConfigured(c: AiConfig): boolean {
-  return !!c.apiKey && !!c.baseUrl
+  return !!c.baseUrl && (isKeyless(c) || !!c.apiKey)
 }
 
-// 拉 Open WebUI 目前可用的 model 清單（動態：使用者可能在 Open WebUI 切換模型）
+// 免 key 端點不带 Authorization header；其他端點帶 Bearer。
+function authHeaders(c: AiConfig): Record<string, string> {
+  if (isKeyless(c)) return {}
+  return c.apiKey ? { Authorization: `Bearer ${c.apiKey}` } : {}
+}
+
+// 拉可用 model 清單（動態：使用者可能切換模型）。免 key 端點用 /models。
 export async function listModels(c: AiConfig): Promise<string[]> {
   if (!aiIsConfigured(c)) return []
   try {
-    const res = await fetch(`${c.baseUrl.replace(/\/$/, '')}/api/v1/models`, {
-      headers: { Authorization: `Bearer ${c.apiKey}` },
+    const res = await fetch(`${c.baseUrl.replace(/\/$/, '')}${modelsPath(c)}`, {
+      headers: authHeaders(c),
     })
     if (!res.ok) return []
     const data = await res.json()
@@ -77,7 +98,7 @@ async function chatCore(
   onDelta?: (text: string) => void,
   timeoutMs = 120_000,
 ): Promise<string> {
-  const url = `${c.baseUrl.replace(/\/$/, '')}/api/v1/chat/completions`
+  const url = `${c.baseUrl.replace(/\/$/, '')}${completionsPath(c)}`
   const body: any = {
     model,
     messages,
@@ -95,7 +116,7 @@ async function chatCore(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${c.apiKey}`,
+        ...authHeaders(c),
       },
       body: JSON.stringify(body),
       signal: controller.signal,

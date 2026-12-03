@@ -27,3 +27,8 @@ dist-ssr
 .env
 .env.*
 !.env.example
+artifact-serve/artifacts/
+
+# 隧道/發布設定（含本機暴露資訊，绝不上传）
+.llm-tunnel
+.publish-tunnel
