@@ -3,7 +3,7 @@
 // 沒有 service key 時回退：產生本地預覽 URL（同機 dev server）+ 提供下載。
 
 import { createClient } from '@supabase/supabase-js'
-import { supabase } from './db'
+import { db } from './db'
 import { v4 as uuid } from 'uuid'
 
 const BUCKET = 'artifacts'
@@ -25,7 +25,7 @@ async function ensureBucket(): Promise<boolean> {
     const client = svc()
     if (!client) {
       // 用 anon client 嘗試建立（有些專案允許）
-      const { error } = await supabase.storage.createBucket(BUCKET, { public: true })
+      const { error } = await db().storage.createBucket(BUCKET, { public: true })
       if (error) return false
     } else {
       const { error } = await client.storage.createBucket(BUCKET, { public: true })
@@ -54,7 +54,7 @@ export async function publishArtifact(projectId: string, html: string, title: st
   // 嘗試存到公開 bucket
   try {
     const ok = await ensureBucket()
-    const { error } = await supabase.storage.from(BUCKET).upload(path, html, {
+    const { error } = await db().storage.from(BUCKET).upload(path, html, {
       contentType: 'text/html; charset=utf-8',
       upsert: true,
     })
