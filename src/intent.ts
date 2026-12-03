@@ -39,7 +39,7 @@ const PATTERNS: { kind: ProductKind; re: RegExp }[] = [
   { kind: 'saas', re: /(saas|訂閱|計費|billing|dashboard|後台|管理系統|工具|平台|app|應用程式|登入|會員|排程|排班|工單|ticket|crm|客服|團隊|協作)/i },
   { kind: 'booking', re: /(預約|約課|課程|家教|健身|gym|診所|牙醫|醫生|doctor|dentist|salon|美髮|美容|按摩|spa|餐廳|预约|約診|挂号|排班|排課)/i },
   { kind: 'ecommerce', re: /(電商|商城|商店|shop|store|購物車|cart|購買|商品|產品目錄|咖啡|cafe|coffee|花店|花|flower|烘焙|蛋糕|茶|餐|外送|批發|品牌)/i },
-  { kind: 'portfolio', re: /(作品集|portfolio|個人|resume|履歷|cv|設計師|designer|攝影師|photograph|電影|film|studio|動畫|個人網站|官網)/i },
+  { kind: 'portfolio', re: /(作品集|portfolio|個人|resume|履歷|cv|設計師|designer|攝影師|photograph|電影|film|studio|動畫|個人網站|個人主頁|官網|介紹自己|自我介紹|介紹我|認識我|關於我|個人簡介|個人資料|我的故事|about me|about page|about section)/i },
 ]
 
 export function classifyIdea(idea: string): Intent {

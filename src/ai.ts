@@ -266,14 +266,15 @@ function roleById(id: string) {
   return ROLES.find((r) => r.id === id)
 }
 
-// 把 idea + 答案整理成給 LLM 的任務背景
-function brief(intent: Intent, answers: Record<string, string>, color: string): string {
+// 把 idea + 答案整理成給 LLM 的任務背景（含使用者原始想法全文，讓產物貼合想法）
+function brief(intent: Intent, answers: Record<string, string>, color: string, rawIdea = ''): string {
   const a = Object.entries(answers)
     .filter(([, v]) => v)
     .map(([k, v]) => `- ${k}: ${v}`)
     .join('\n')
   return [
     `產品類型：${intent.kind}`,
+    `使用者原始想法：${rawIdea || intent.title}`,
     `標題：${intent.title}`,
     `需求概述：${intent.summary}`,
     a ? `已確認選項：\n${a}` : '',
@@ -333,7 +334,7 @@ export async function runPlanning(
 ): Promise<{ agentTexts: Record<string, string>; degraded: boolean; note?: string }> {
   const { agents } = assessDifficulty(idea, intent)
   const color = colorForIdea(idea) || intent.color
-  const briefText = brief(intent, answers, color)
+  const briefText = brief(intent, answers, color, idea)
 
   // 沒設定 AI → 全部預設內容，不呼叫
   if (!aiIsConfigured(c)) {
@@ -408,7 +409,7 @@ export async function generateCode(
   onProgress?: (msg: string) => void,
 ): Promise<{ html: string; usedAi: boolean; error?: string }> {
   const color = colorForIdea(idea) || intent.color
-  const briefText = brief(intent, answers, color)
+  const briefText = brief(intent, answers, color, idea)
   onProgress?.('工程師 Kai 正在實作…')
   const planBlock = planContext
     ? Object.entries(planContext)
@@ -417,9 +418,11 @@ export async function generateCode(
         .join('\n')
     : ''
   const spec = [
+    `請「完全依照使用者的想法」產出對應的網頁：${idea}`,
     '請產出「單一、完整、可獨立執行的 HTML 檔案」（含 <!DOCTYPE html>、內嵌 CSS 與 JS）。',
     `類型：${intent.kind}。品牌主色：${color}。`,
     '要求：響應式、現代設計、繁體中文文案、可在瀏覽器直接打開。',
+    '請把使用者想法中的重點內容（名稱、主題、想呈現的東西）真實放進頁面，不要做成通用模板。',
     '如果是遊戲要可遊玩，是電商要有購物車互動，是簡報要可翻頁，是 SaaS 要有計費與功能區。',
     '只輸出 HTML 程式碼本身，不要任何解釋、不要用 markdown 围栏。',
     planBlock ? `\n團隊討論重點：\n${planBlock}` : '',
