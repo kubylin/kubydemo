@@ -2,6 +2,10 @@
 
 Kuby 是一個 **AI 創造平台**：輸入一句想法，多個 agent 依難度協作，產出**可執行的網頁**，並發佈成**外部可分享的連結**。
 
+> **線上 Demo（外網可直連、已連上免 key 的公共 LLM）：** https://kubylin.github.io/kubydemo/
+>
+> 任何人打開即可用，無需任何 key、無需暴露任何本機服務。
+
 介面是**雙狀態（dual-state）**設計：
 
 - **登錄前**：行銷宣傳首頁（範本、產品、使用案例、提示詞、資源、定價），讓訪客了解 Kuby 能做什麼。
@@ -86,9 +90,8 @@ https://<你的-project>.supabase.co/storage/v1/object/public/artifacts/<id>/<uu
 ```
 
 - 需要 `VITE_SUPABASE_SERVICE_KEY` 才能自動建 bucket 並上傳；沒有則回退到「本地預覽 + 下載 HTML」。
-- 已驗證：service key 上傳 → HTTP 200，外部無權限 fetch → HTTP 200。
 
-> 安全提醒：demo 階段 service_role key 會進到前端 bundle（因為要公開發佈）。生產環境應改為把上傳動作放到後端 / serverless function，不要把 service_role key 放前端。
+> 注意：Supabase 公開 Storage 對 `.html` 一律回傳 `content-type: text/plain` + `nosniff`，瀏覽器**不會執行**它。因此 demo 階段「發佈」主要走**內嵌預覽 + 下載 HTML**；若要外部可執行，請改部署到靜態主機（見下方部署）。
 
 ---
 
@@ -102,16 +105,30 @@ cp .env.example .env.local
 
 | 變數 | 說明 | 是否敏感 |
 | --- | --- | --- |
-| `VITE_AI_BASE_URL` | Open WebUI / OpenAI 相容 API，例如 `http://localhost:3000` | 否 |
-| `VITE_AI_API_KEY` | 該 API 的 key，例如 `sk-...` | 是（放 .env.local） |
-| `VITE_AI_MODEL` | 預設 model，例如 `qwen3.5:4b`（可被 UI / 自動重試覆蓋） | 否 |
+| `VITE_AI_BASE_URL` | OpenAI 相容 API。**預設免 key 的 `https://text.pollinations.ai`**（外網即可用）；要接自己的 Open WebUI 改 `http://localhost:3000` | 否 |
+| `VITE_AI_API_KEY` | 該 API 的 key。**pollinations 免 key，留空即可**；Open WebUI 才需要 `sk-...` | 是（放 .env.local） |
+| `VITE_AI_MODEL` | 預設 model。pollinations 用 `openai`；Open WebUI 用 `qwen3.5:4b` 等 | 否 |
 | `VITE_SUPABASE_URL` | Supabase project URL | 否（在 .env） |
 | `VITE_SUPABASE_ANON_KEY` | Supabase 公開 key | 否（在 .env） |
 | `VITE_SUPABASE_SERVICE_KEY` | 用於建 bucket / 上傳 | 是（放 .env.local） |
 
 改完 `.env.local` 要**重新啟動** `npm run dev` 才會讀到新值。
 
-### Open WebUI 注意
+### 免 key 的公共 LLM（pollinations，預設）
+
+- `https://text.pollinations.ai` 是 **OpenAI 相容、免 key、免地區限制、CORS 開放** 的公共端點，外網訪客在瀏覽器端即可直接呼叫。
+- 前端偵測到 baseUrl 是 pollinations 時會自動走 `/openai/chat/completions` 且**不帶 Authorization 頭**（見 `src/ai.ts` 的 `isKeyless()` / `authHeaders()`）。
+- 預設 model 為 `openai`（pollinations 內部對應一個大模型）；`chatOnce` 遇到 "Model not found" 會自動 `listModels()` 換一個可用 model 重試。
+
+### 改回自己的 Open WebUI（選配）
+
+把 `.env.local` 改回：
+
+```
+VITE_AI_BASE_URL=http://localhost:3000
+VITE_AI_API_KEY=你的key
+VITE_AI_MODEL=qwen3.5:4b
+```
 
 - 前端只能打到 `POST /api/v1/chat/completions`；Open WebUI 的反向代理**只轉發這個端點**（`/api/v1/message` 會回 405）。
 - 需要 CORS 允許 `http://localhost:5173`（帶 credentials）。
@@ -153,14 +170,22 @@ src/
 
 ---
 
-## 部署
+## 部署（GitHub Pages + 免 key LLM）
 
-目前**只有「產生的網頁」有公開連結**（Supabase Storage）；App 本身仍跑在本地。
-若要讓 App 本身也有公開 URL，可用任一免費靜態主機：
+App 本身已部署到 **GitHub Pages**：
 
-- **Vercel / Netlify / GitHub Pages**（推薦）：`npm run build` 後部署 `dist/`。
-- 部署到根路徑時，把 `vite.config.ts` 的 `base` 改成 `'/'`。
-- 部署時記得把 `VITE_*` 環境變數設進主機（敏感值用 Secret 而非寫進 repo）。
+```
+https://kubylin.github.io/kubydemo/
+```
+
+- 每次 `push` 到 `main` 會觸發 `.github/workflows/deploy.yml`：`npm ci` → `npm run build -- --base=./` → 部署 `dist/` 到 Pages。
+- 建置時 CI 注入免 key 的 LLM 設定（`VITE_AI_BASE_URL=https://text.pollinations.ai`、`VITE_AI_API_KEY=''`、`VITE_AI_MODEL=openai`），所以**外網訪客打開就能用 AI，不需任何 key、不需暴露任何本機服務**。
+- 敏感值（如 Open WebUI 的 `sk-`、Supabase service key）**絕不進 repo**；pollinations 免 key，Supabase URL/anon key 為公開值。
+- 建置用 `--base=./`（相對路徑），不依賴 base 配置，最穩。
+
+### 想換自己的 LLM（選配）
+
+修改 `.github/workflows/deploy.yml` 的 `VITE_AI_BASE_URL` / `VITE_AI_MODEL` 後重跑即可；**切勿把 `sk-` 寫進 repo**，改用 GitHub Actions Secrets。
 
 ---
 
