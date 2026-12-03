@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# ── 环境/机密：任何 .env 一律不追踪；只保留 .env.example 作为占位模板 ──
+.env
+.env.*
+!.env.example
